@@ -1877,6 +1877,9 @@ SetupUnitButton = function(btn)
     -- of casting the bound spell. Out of combat only: in combat the game
     -- doesn't let an addon change what a click does.
     btn:HookScript("PreClick", function(self, button)
+        -- before the click casts: the game can report the cast starting
+        -- before PostClick runs
+        if NoteRezClick then NoteRezClick(self.unit) end
         local hasItem = CursorHasItem() or GetCursorInfo() == "item"
         local targeting = SpellIsTargeting and SpellIsTargeting()
         if InCombatLockdown() or not self.unit then return end
