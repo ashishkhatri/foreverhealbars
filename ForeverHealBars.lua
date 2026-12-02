@@ -2941,13 +2941,15 @@ do
     end
 
     -- the frame (unit token) a cast is going to
+    -- (second result: true when it's only a guess from the caster's target;
+    -- the spell may really be going to whoever was under the mouse)
     function R.TargetOf(caster)
         local lc = R.lastClick
-        if UnitIsUnit(caster, "player") and lc and GetTime() - lc.t < 2 then return lc.unit end
+        if UnitIsUnit(caster, "player") and lc and GetTime() - lc.t < 2 then return lc.unit, false end
         local tgt = UnitIsUnit(caster, "player") and "target" or (caster .. "target")
         if UnitExists(tgt) and UnitIsDeadOrGhost(tgt) then
             for unit in pairs(byUnit) do
-                if UnitIsUnit(unit, tgt) then return unit end
+                if UnitIsUnit(unit, tgt) then return unit, true end
             end
         end
     end
@@ -2956,6 +2958,13 @@ do
         local now = GetTime() * 1000
         local active = {}
         for _, c in pairs(R.casts) do
+            -- a guess the game contradicts (it says nobody is rezzing them): skip
+            local wrong = false
+            if c.guess and UnitHasIncomingResurrection then
+                local okr, yes = pcall(UnitHasIncomingResurrection, c.unit)
+                wrong = okr and yes == false
+            end
+            if not wrong then
             -- (pcall: in combat another player's cast times can be hidden values)
             local ok, pct = pcall(function()
                 return c.finish > c.start and math.min(100, math.max(0, (now - c.start) / (c.finish - c.start) * 100)) or 0
@@ -2963,6 +2972,7 @@ do
             if not ok then pct = false end
             if active[c.unit] == nil or (pct and (not active[c.unit] or pct > active[c.unit])) then
                 active[c.unit] = pct
+            end
             end
         end
         -- someone is rezzing them but we can't see the cast: no %
@@ -3001,12 +3011,12 @@ do
                 or (GetSpellInfo and GetSpellInfo(spellID))
             local ok, isRez = pcall(function() return R.REZ[name] end)
             if not (ok and isRez) then return end
-            local okt, target = pcall(R.TargetOf, caster)
+            local okt, target, guess = pcall(R.TargetOf, caster)
             if not okt then target = nil end
             if target then
                 local okc, _, _, _, startMS, endMS = pcall(UnitCastingInfo, caster)
                 if okc and type(startMS) == "number" and type(endMS) == "number" then
-                    R.casts[caster] = { unit = target, start = startMS, finish = endMS }
+                    R.casts[caster] = { unit = target, start = startMS, finish = endMS, guess = guess }
                 end
             end
             R.Wake()
