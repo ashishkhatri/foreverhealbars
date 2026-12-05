@@ -1702,6 +1702,11 @@ local function ApplyBindings(btn)
                 menuClicks[mod .. click] = true
             end
             local sfx = ClickSuffix(click)
+            -- a spell goes out as "/cast [@unit,help,nodead] Spell", written
+            -- at click time: cast straight at a unit that's too far away to
+            -- see, the game would heal you instead
+            btn:SetAttribute(mod .. "fhbspell" .. sfx, spell)
+            if typ == "spell" then typ, spell = "macro", nil end
             btn:SetAttribute(mod .. "type" .. sfx, typ)
             btn:SetAttribute(mod .. "spell" .. sfx, spell)
             -- Focus: the secure click handler writes "/focus <unit>" here at click time
@@ -1724,10 +1729,10 @@ local function ApplyBindings(btn)
     end
     -- plain left click: a macro filled in at click time (see InitButton)
     local rez = RezSpell()
-    local leftType, leftSpell = btn:GetAttribute("type1"), btn:GetAttribute("spell1")
-    if rez and (leftType == "spell" or leftType == "target" or leftType == nil) then
+    local leftType, leftSpell = btn:GetAttribute("type1"), btn:GetAttribute("fhbspell1")
+    if rez and (leftSpell or leftType == "target" or leftType == nil) then
         btn:SetAttribute("fhbrez", rez)
-        btn:SetAttribute("fhbleft", leftType == "spell" and leftSpell or "")
+        btn:SetAttribute("fhbleft", leftSpell or "")
         btn:SetAttribute("type1", "macro")
         btn:SetAttribute("spell1", nil)
     else
@@ -1837,6 +1842,10 @@ SetupUnitButton = function(btn)
             local sfx = (button == "LeftButton" and "1") or (button == "RightButton" and "2")
                 or (button == "MiddleButton" and "3") or (button == "Button4" and "4")
                 or (button == "Button5" and "5") or ("-" .. button)
+            local sp = self:GetAttribute(mod .. "fhbspell" .. sfx)
+            if sp then
+                self:SetAttribute(mod .. "macrotext" .. sfx, "/cast [@" .. u .. ",help,nodead] " .. sp)
+            end
             if self:GetAttribute(mod .. "fhbfocus" .. sfx) then
                 -- clicking your current focus clears it
                 if owner:GetAttribute("fhbfocused") == u then
@@ -1853,7 +1862,7 @@ SetupUnitButton = function(btn)
             local left = self:GetAttribute("fhbleft")
             local text = "/cast [@" .. u .. ",dead] " .. rez
             if left and left ~= "" then
-                text = text .. "; [@" .. u .. "] " .. left
+                text = text .. "; [@" .. u .. ",help,nodead] " .. left
             else
                 text = text .. "\n/stopmacro [@" .. u .. ",dead]\n/target " .. u
             end
