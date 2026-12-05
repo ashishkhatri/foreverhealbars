@@ -3177,6 +3177,30 @@ ev:SetScript("OnEvent", function(_, event, arg1, arg2, arg3)
         for _, b in ipairs(buttons) do if b.unit and b:IsShown() then UpdateAuras(b) end end
     elseif event == "PLAYER_REGEN_DISABLED" then
         for _, b in ipairs(buttons) do if b.c then UpdateBuffNeeds(b) end end
+        -- Freeze the raid columns for the fight: each group's column lists its
+        -- players by name, so someone moved to another group mid-fight stays
+        -- where they are (the game won't let your own group's list change in
+        -- combat, and the columns going out of step duplicated names). Back
+        -- to normal when combat ends. (Still allowed: lockdown starts after
+        -- this event.)
+        if IsInRaid() and not InCombatLockdown() then
+            local byGroup = {}
+            for i = 1, GetNumGroupMembers() do
+                local name, _, sub = GetRaidRosterInfo(i)
+                if name and sub and not UnitIsUnit("raid" .. i, "player") then
+                    byGroup[sub] = byGroup[sub] or {}
+                    table.insert(byGroup[sub], name)
+                end
+            end
+            for g, h in ipairs(groupHeaders) do
+                if h:GetAttribute("sortMethod") ~= "NAMELIST" then    -- (yours already is)
+                    local names = byGroup[g]
+                    h:SetAttribute("groupFilter", nil)
+                    h:SetAttribute("sortMethod", "NAMELIST")
+                    h:SetAttribute("nameList", names and table.concat(names, ",") or "-")
+                end
+            end
+        end
         if mover and mover:IsShown() then SetHint("|cffff5555Can't move or resize in combat|r") end
     elseif event == "PLAYER_REGEN_ENABLED" then
         if mover and mover:IsShown() then SetHint(DEFAULT_HINT) end
