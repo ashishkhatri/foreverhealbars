@@ -784,7 +784,8 @@ local function UpdateHealth(btn)
     if not u or not UnitExists(u) then return end
     local max = UnitHealthMax(u)
     c.hp:SetMinMaxValues(0, max)
-    c.hp:SetValue(UnitHealth(u))
+    -- a ghost (released spirit) reports health like the living: show it empty, as dead
+    if UnitIsGhost(u) then c.hp:SetValue(0); c.dmg:Hide() else c.hp:SetValue(UnitHealth(u)) end
     c.inc:SetMinMaxValues(0, max)
     c.hot:SetMinMaxValues(0, max)
     c.hot:SetValue(btn.hotAmount or 0)
