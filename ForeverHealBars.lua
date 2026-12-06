@@ -284,7 +284,8 @@ local function Build(btn)
     c:SetClipsChildren(true)
     local inc = CreateFrame("StatusBar", nil, c)
     inc:SetStatusBarTexture(BAR)
-    inc:SetStatusBarColor(INC_COLOR[1], INC_COLOR[2], INC_COLOR[3], 0.85)
+    -- (yellow: everyone's heals; your own are drawn over the start of it in green)
+    inc:SetStatusBarColor(1, 0.82, 0.1, 0.85)
     inc:SetPoint("TOPLEFT", hp:GetStatusBarTexture(), "TOPRIGHT")
     inc:SetPoint("BOTTOMLEFT", hp:GetStatusBarTexture(), "BOTTOMRIGHT")
     inc:SetWidth(W)
@@ -292,6 +293,14 @@ local function Build(btn)
     inc:SetValue(0)
     inc:SetFrameLevel(hp:GetFrameLevel())
     c.inc = inc
+    local mine = CreateFrame("StatusBar", nil, inc)
+    mine:SetStatusBarTexture(BAR)
+    mine:SetStatusBarColor(INC_COLOR[1], INC_COLOR[2], INC_COLOR[3], 1)
+    mine:SetAllPoints(inc)
+    mine:SetMinMaxValues(0, 1)
+    mine:SetValue(0)
+    mine:SetFrameLevel(inc:GetFrameLevel() + 1)
+    c.incMine = mine
 
     -- HoT prediction: starts where the incoming-heal fill ends, paler green.
     local hot = CreateFrame("StatusBar", nil, c)
@@ -798,11 +807,16 @@ local function UpdateHealth(btn)
             -- a heal just started: grow out from the health edge
             btn.incActive = true
             c.inc:SetValue(0)
+            c.incMine:SetValue(0)
             c.inc:Show()
             c.incPulse:Play()
             PlaceHot(btn, true)
         end
         if INC_EASE then c.inc:SetValue(incoming, INC_EASE) else c.inc:SetValue(incoming) end
+        -- yours, in green over the start of it
+        local mine = UnitGetIncomingHeals(u, "player") or 0
+        c.incMine:SetMinMaxValues(0, max)
+        if INC_EASE then c.incMine:SetValue(mine, INC_EASE) else c.incMine:SetValue(mine) end
     else
         if btn.incActive ~= false then
             btn.incActive = false
@@ -810,6 +824,7 @@ local function UpdateHealth(btn)
         end
         c.incPulse:Stop()
         c.inc:SetValue(0)
+        c.incMine:SetValue(0)
         c.inc:Hide()
     end
 
