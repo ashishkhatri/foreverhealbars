@@ -1860,7 +1860,10 @@ SetupUnitButton = function(btn)
                 or (button == "Button5" and "5") or ("-" .. button)
             local sp = self:GetAttribute(mod .. "fhbspell" .. sfx)
             if sp then
-                self:SetAttribute(mod .. "macrotext" .. sfx, "/cast [@" .. u .. ",help,nodead] " .. sp)
+                -- (a spell left waiting for a target, the glowing-hand cursor,
+                -- would otherwise swallow every frame click: drop it first)
+                self:SetAttribute(mod .. "macrotext" .. sfx,
+                    "/stopspelltarget\n/cast [@" .. u .. ",help,nodead] " .. sp)
             end
             if self:GetAttribute(mod .. "fhbfocus" .. sfx) then
                 -- clicking your current focus clears it
@@ -1876,7 +1879,7 @@ SetupUnitButton = function(btn)
         local rez = self:GetAttribute("fhbrez")
         if u and rez and button == "LeftButton" then
             local left = self:GetAttribute("fhbleft")
-            local text = "/cast [@" .. u .. ",dead] " .. rez
+            local text = "/stopspelltarget\n/cast [@" .. u .. ",dead] " .. rez
             if left and left ~= "" then
                 text = text .. "; [@" .. u .. ",help,nodead] " .. left
             else
