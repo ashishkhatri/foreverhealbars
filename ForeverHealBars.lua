@@ -2432,6 +2432,22 @@ local function CreateLockButton()
         self:SetAlpha(0.6)
         GameTooltip:Hide()
     end)
+
+    -- "RAID" next to the gear while you're in a raid
+    local raidTag = CreateFrame("Frame", nil, UIParent)
+    raidTag:SetSize(1, 14)
+    raidTag:SetPoint("LEFT", gearBtn, "RIGHT", 6, 0)
+    raidTag:SetFrameStrata(gearBtn:GetFrameStrata())
+    raidTag:SetFrameLevel(gearBtn:GetFrameLevel())
+    local rt = raidTag:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    rt:SetPoint("LEFT")
+    rt:SetText("RAID")
+    rt:SetTextColor(1, 0.5, 0.15)
+    local function ShowRaidTag() raidTag:SetShown(IsInRaid()) end
+    raidTag:RegisterEvent("GROUP_ROSTER_UPDATE")
+    raidTag:RegisterEvent("PLAYER_ENTERING_WORLD")
+    raidTag:SetScript("OnEvent", ShowRaidTag)
+    ShowRaidTag()
 end
 
 ---------------------------------------------------------------------------
