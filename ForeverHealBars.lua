@@ -3006,8 +3006,10 @@ do
         local active = {}
         for _, c in pairs(R.casts) do
             -- a guess the game contradicts (it says nobody is rezzing them): skip
+            -- (not for someone who has released: the game doesn't mark a
+            -- ghost as being rezzed, so its "no" means nothing there)
             local wrong = false
-            if c.guess and UnitHasIncomingResurrection then
+            if c.guess and UnitHasIncomingResurrection and not UnitIsGhost(c.unit) then
                 local okr, yes = pcall(UnitHasIncomingResurrection, c.unit)
                 wrong = okr and yes == false
             end
