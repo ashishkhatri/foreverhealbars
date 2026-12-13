@@ -2987,33 +2987,31 @@ do
         btn.rezText = t
     end
 
-    -- the frame (unit token) a cast is going to
-    -- (second result: true when it's only a guess from the caster's target;
-    -- the spell may really be going to whoever was under the mouse)
+    -- The frame (unit token) one of YOUR rezzes is going to. The game names
+    -- the target of each spell you send, so no guessing: match that name to a
+    -- frame (or, failing that, the frame you just clicked). Other players'
+    -- rezzes are shown from the game's own "being rezzed" flag only.
     function R.TargetOf(caster)
-        local lc = R.lastClick
-        if UnitIsUnit(caster, "player") and lc and GetTime() - lc.t < 2 then return lc.unit, false end
-        local tgt = UnitIsUnit(caster, "player") and "target" or (caster .. "target")
-        if UnitExists(tgt) and UnitIsDeadOrGhost(tgt) then
+        if not UnitIsUnit(caster, "player") then return nil end
+        local sent = R.sent
+        if sent and GetTime() - sent.t < 3 and type(sent.name) == "string" and sent.name ~= "" then
+            local want = sent.name
             for unit in pairs(byUnit) do
-                if UnitIsUnit(unit, tgt) then return unit, true end
+                local n, r = UnitName(unit)
+                if n and (n == want or (r and r ~= "" and (n .. " " .. r == want or n .. "-" .. r == want))) then
+                    return unit
+                end
             end
         end
+        local lc = R.lastClick
+        if lc and GetTime() - lc.t < 2 then return lc.unit end
     end
 
     function R.Refresh()
         local now = GetTime() * 1000
         local active = {}
         for _, c in pairs(R.casts) do
-            -- a guess the game contradicts (it says nobody is rezzing them): skip
-            -- (not for someone who has released: the game doesn't mark a
-            -- ghost as being rezzed, so its "no" means nothing there)
-            local wrong = false
-            if c.guess and UnitHasIncomingResurrection and not UnitIsGhost(c.unit) then
-                local okr, yes = pcall(UnitHasIncomingResurrection, c.unit)
-                wrong = okr and yes == false
-            end
-            if not wrong then
+            do
             -- (pcall: in combat another player's cast times can be hidden values)
             local ok, pct = pcall(function()
                 return c.finish > c.start and math.min(100, math.max(0, (now - c.start) / (c.finish - c.start) * 100)) or 0
@@ -3053,19 +3051,28 @@ do
     end
     function R.Wake() R.driver:SetScript("OnUpdate", R.Refresh) end
 
-    R.ev:SetScript("OnEvent", function(_, event, caster, _, spellID)
+    R.ev:SetScript("OnEvent", function(_, event, caster, arg2, arg3, arg4)
         if event == "INCOMING_RESURRECT_CHANGED" then R.Wake(); return end
+        if event == "UNIT_SPELLCAST_SENT" then
+            -- (unit, target name, cast id, spell id): who your next cast is for
+            if caster == "player" then
+                local hidden = issecretvalue and issecretvalue(arg2)
+                R.sent = { name = (not hidden and type(arg2) == "string") and arg2 or nil, t = GetTime() }
+            end
+            return
+        end
+        local spellID = arg3
         if event == "UNIT_SPELLCAST_START" then
             local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(spellID)
                 or (GetSpellInfo and GetSpellInfo(spellID))
             local ok, isRez = pcall(function() return R.REZ[name] end)
             if not (ok and isRez) then return end
-            local okt, target, guess = pcall(R.TargetOf, caster)
+            local okt, target = pcall(R.TargetOf, caster)
             if not okt then target = nil end
             if target then
                 local okc, _, _, _, startMS, endMS = pcall(UnitCastingInfo, caster)
                 if okc and type(startMS) == "number" and type(endMS) == "number" then
-                    R.casts[caster] = { unit = target, start = startMS, finish = endMS, guess = guess }
+                    R.casts[caster] = { unit = target, start = startMS, finish = endMS }
                 end
             end
             R.Wake()
@@ -3074,7 +3081,7 @@ do
             R.Wake()
         end
     end)
-    for _, e in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED",
+    for _, e in ipairs({ "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED",
         "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_SUCCEEDED", "INCOMING_RESURRECT_CHANGED" }) do
         pcall(R.ev.RegisterEvent, R.ev, e)
     end
