@@ -603,8 +603,8 @@ MakeDebuffBox = function(c)
     local box = NewAuraBox(c, "BOTTOMLEFT", Flow and Flow.Right)
     local exclude = {}
     for id in pairs(DB and DB.ignoredDebuffIDs or {}) do exclude[id] = true end
-    local function group(filters)
-        return pcall(box.AddAuraGroup, box, "debuffs", "HARMFUL", {
+    local function group(filters, name)
+        return pcall(box.AddAuraGroup, box, name or "debuffs", "HARMFUL", {
             maxFrameCount = MAX_DEBUFF_ICONS,
             templateNames = { "ForeverHealBarsHotTemplate" },
             initializeFrame = function(b)
@@ -618,7 +618,12 @@ MakeDebuffBox = function(c)
     -- (if the game ever refuses the exclusion, still show the debuffs)
     debuffRowMode = "no exclusions"
     if box then
+        -- A length limit also drops debuffs with no end time (the game counts
+        -- those as permanent), like a boss's stacking Power Overwhelming. So
+        -- boss debuffs get a group of their own, first, with no length limit.
+        local bossOK = group({ isBossAura = true }, "bossDebuffs")
         local filters = { maxDuration = DEBUFF_MAX_SECONDS }
+        if bossOK then filters.isBossAura = false end
         if next(exclude) then filters.excludeSpellIDs = exclude end
         local ok, err = group(filters)
         if ok then
