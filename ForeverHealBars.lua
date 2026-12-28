@@ -2143,10 +2143,10 @@ function LayoutColumns()
             i = i + 1
             c = h:GetAttribute("child" .. i)
         end
-        h:SetAttribute("point", nil)   -- so setting it below always re-places them
+        -- any attribute change makes the header place its buttons again
+        h.fhbN = (h.fhbN or 0) + 1
+        h:SetAttribute("fhbLayout", h.fhbN)
     end
-    for _, h in ipairs(groupHeaders) do Reset(h) end
-    if petHeader then Reset(petHeader) end
     for _, h in ipairs(groupHeaders) do
         Set(h, "point", rows and "LEFT" or "TOP")
         Set(h, "xOffset", rows and GAP or 0)
@@ -2172,6 +2172,11 @@ function LayoutColumns()
         Set(petHeader, "xOffset", rows and GAP or 0)
         Set(petHeader, "yOffset", rows and 0 or -GAP)
         Set(petHeader, "columnAnchorPoint", rows and "TOP" or "LEFT")
+    end
+    -- (after the direction is set, so the header places them the new way)
+    for _, h in ipairs(groupHeaders) do Reset(h) end
+    if petHeader then
+        Reset(petHeader)
         petHeader:ClearAllPoints()
         if rows then
             petHeader:SetPoint("TOPLEFT", anchor, "TOPLEFT", 0, math.min(-hgt, y + GAP) - PET_GAP)
