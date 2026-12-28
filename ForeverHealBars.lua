@@ -2130,6 +2130,23 @@ function LayoutColumns()
     -- as rows (each group left to right, groups top to bottom).
     local rows = DB.groupRows and true or false
     local function Set(f, k, v) if f:GetAttribute(k) ~= v then f:SetAttribute(k, v) end end
+    -- The game's group header never clears a button's old anchor, so after a
+    -- switch each button would hang off the one before it both below and to
+    -- the right (diagonal). Clear them first; the header places them again.
+    local function Reset(h)
+        if h.fhbRows == rows then return end
+        h.fhbRows = rows
+        local i = 1
+        local c = h:GetAttribute("child1")
+        while c do
+            c:ClearAllPoints()
+            i = i + 1
+            c = h:GetAttribute("child" .. i)
+        end
+        h:SetAttribute("point", nil)   -- so setting it below always re-places them
+    end
+    for _, h in ipairs(groupHeaders) do Reset(h) end
+    if petHeader then Reset(petHeader) end
     for _, h in ipairs(groupHeaders) do
         Set(h, "point", rows and "LEFT" or "TOP")
         Set(h, "xOffset", rows and GAP or 0)
