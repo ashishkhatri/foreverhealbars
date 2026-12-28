@@ -978,11 +978,30 @@ local function UpdateRole(btn)
     icon:Show()
 end
 
-local function UpdateIdentity(btn)
+local UpdateIdentity
+function UpdateIdentity(btn)
     local u, c = btn.unit, btn.c
     if not u or not UnitExists(u) then return end
     -- on WoW Forever UnitName gives the last name where the realm used to be
     local first, last = UnitName(u)
+    -- a player the game hasn't sent yet is "Unknown": take the name from the
+    -- raid roster instead, and look again shortly until the real one arrives
+    local unknown = not first or first == "" or first == UNKNOWNOBJECT or first == "Unknown"
+    if unknown then
+        local i = tonumber(u:match("^raid(%d+)$"))
+        local rn = i and GetRaidRosterInfo and GetRaidRosterInfo(i)
+        if type(rn) == "string" and rn ~= "" and rn ~= UNKNOWNOBJECT and rn ~= "Unknown" then
+            first, last = rn:match("^([^%-]+)%-(.+)$")
+            if not first then first, last = rn, nil end
+        end
+        if not btn.nameRetry then
+            btn.nameRetry = true
+            C_Timer.After(2, function()
+                btn.nameRetry = nil
+                if btn.unit == u and UnitExists(u) then UpdateIdentity(btn) end
+            end)
+        end
+    end
     c.name:SetText(first or "")
     btn.lastName = (last and last ~= "") and last or nil
     c.last:SetText(btn.lastName or "")
