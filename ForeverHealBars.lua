@@ -2126,49 +2126,59 @@ function LayoutColumns()
     if playerButton then
         if mine then playerButton:Show() else playerButton:Hide() end
     end
-    local x = 0
+    -- Groups as columns (each group top to bottom, groups left to right), or
+    -- as rows (each group left to right, groups top to bottom).
+    local rows = DB.groupRows and true or false
+    local function Set(f, k, v) if f:GetAttribute(k) ~= v then f:SetAttribute(k, v) end end
+    for _, h in ipairs(groupHeaders) do
+        Set(h, "point", rows and "LEFT" or "TOP")
+        Set(h, "xOffset", rows and GAP or 0)
+        Set(h, "yOffset", rows and 0 or -GAP)
+    end
+    local x, y = 0, 0
     for g, h in ipairs(groupHeaders) do
         h:ClearAllPoints()
-        local top = 0
+        local dx, dy = 0, 0
         if g == mine and playerButton then
             playerButton:ClearAllPoints()
-            playerButton:SetPoint("TOPLEFT", anchor, "TOPLEFT", x, 0)
-            top = -(hgt + GAP)
+            playerButton:SetPoint("TOPLEFT", anchor, "TOPLEFT", x, y)
+            if rows then dx = w + GAP else dy = -(hgt + GAP) end
         end
-        h:SetPoint("TOPLEFT", anchor, "TOPLEFT", x, top)
-        if HeaderUsed(h) or g == mine then x = x + w + GAP end
+        h:SetPoint("TOPLEFT", anchor, "TOPLEFT", x + dx, y + dy)
+        if HeaderUsed(h) or g == mine then
+            if rows then y = y - (hgt + GAP) else x = x + w + GAP end
+        end
     end
     if petHeader then
+        -- pets: a block to the right of the columns, or rows of 5 under the rows
+        Set(petHeader, "point", rows and "LEFT" or "TOP")
+        Set(petHeader, "xOffset", rows and GAP or 0)
+        Set(petHeader, "yOffset", rows and 0 or -GAP)
+        Set(petHeader, "columnAnchorPoint", rows and "TOP" or "LEFT")
         petHeader:ClearAllPoints()
-        petHeader:SetPoint("TOPLEFT", anchor, "TOPLEFT", math.max(w, x - GAP) + PET_GAP, 0)
+        if rows then
+            petHeader:SetPoint("TOPLEFT", anchor, "TOPLEFT", 0, math.min(-hgt, y + GAP) - PET_GAP)
+        else
+            petHeader:SetPoint("TOPLEFT", anchor, "TOPLEFT", math.max(w, x - GAP) + PET_GAP, 0)
+        end
     end
 end
 
 -- Size of the whole grid on screen, never smaller than one frame.
 local function GridSize()
     local sc = header:GetScale()
-    local left = anchor:GetLeft() or 0
-    local right, height = left + W, H
-    for _, h in ipairs(groupHeaders) do
-        if HeaderUsed(h) then
-            right = math.max(right, h:GetRight() or right)
-            height = math.max(height, h:GetHeight() or 0)
-        end
-    end
-    if playerButton and playerButton:IsShown() then
-        right = math.max(right, playerButton:GetRight() or right)
+    local left, top = anchor:GetLeft() or 0, anchor:GetTop() or 0
+    local right, bottom = left + W, top - H
+    local function Add(f)
+        right = math.max(right, f:GetRight() or right)
+        bottom = math.min(bottom, f:GetBottom() or bottom)
     end
     for _, h in ipairs(groupHeaders) do
-        if HeaderUsed(h) and playerButton and playerButton:IsShown()
-            and (h:GetLeft() or 0) == (playerButton:GetLeft() or -1) then
-            height = math.max(height, (h:GetHeight() or 0) + (DB.h or H) + GAP)
-        end
+        if HeaderUsed(h) then Add(h) end
     end
-    if petHeader and petHeader:IsShown() and HeaderUsed(petHeader) then
-        right = math.max(right, petHeader:GetRight() or right)
-        height = math.max(height, petHeader:GetHeight() or 0)
-    end
-    return (right - left) * sc, height * sc
+    if playerButton and playerButton:IsShown() then Add(playerButton) end
+    if petHeader and petHeader:IsShown() and HeaderUsed(petHeader) then Add(petHeader) end
+    return (right - left) * sc, (top - bottom) * sc
 end
 
 local function UpdateMover()
@@ -2301,6 +2311,8 @@ local function GridShape()
             rows = math.max(rows, n)
         end
     end
+    -- (with groups in rows, a group runs across instead of down)
+    if DB.groupRows then return rows, math.max(cols, 1) end
     return math.max(cols, 1), rows
 end
 
@@ -2931,6 +2943,20 @@ local function CreateConfig()
     end)
     f.showPets = pets
 
+    local rowsBox = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+    rowsBox:SetSize(22, 22)
+    rowsBox:SetPoint("LEFT", petsLabel, "RIGHT", 24, 0)
+    local rowsLabel = rowsBox.Text or rowsBox.text or rowsBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    rowsLabel:ClearAllPoints()
+    rowsLabel:SetPoint("LEFT", rowsBox, "RIGHT", 2, 0)
+    rowsLabel:SetFontObject("GameFontHighlightSmall")
+    rowsLabel:SetText("Groups in rows")
+    rowsBox:SetScript("OnClick", function(self)
+        DB.groupRows = self:GetChecked() and true or false
+        if OutOfCombat(LayoutColumns) then C_Timer.After(0.1, UpdateMover)
+        else Msg("the layout will change after combat.") end
+    end)
+    f.groupRows = rowsBox
 
 
     local note = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -2953,6 +2979,7 @@ local function CreateConfig()
         self.hideBlizz:SetChecked(DB.hideBlizzard)
         self.showPower:SetChecked(DB.showPower)
         self.showPets:SetChecked(DB.pets ~= false)
+        self.groupRows:SetChecked(DB.groupRows and true or false)
         self.showReminders:SetChecked(DB.buffwatch and true or false)
     end)
     f:Hide()
