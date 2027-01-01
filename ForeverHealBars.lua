@@ -9,13 +9,6 @@ local W, H, GAP = 72, 46, 3          -- button size and spacing
 -- below 9 pt (smaller gets hard to read) or above 18 pt.
 local FONT_BASE, FONT_MIN, FONT_MAX = 10, 9, 18
 local fontSize, nameLift = FONT_BASE, 6   -- current name size; how far the name sits above centre
--- Big raids: past 5 groups the frames shrink by .f (5 / groups) so the whole
--- grid stays the size it is at 5 groups. DB.w/DB.h stay the size you chose.
-local Fit = { f = 1 }
-function Fit.Size()
-    local w, h = DB.w or W, DB.h or H
-    return math.floor(w * Fit.f + 0.5), math.floor(h * Fit.f + 0.5)
-end
 local MAX_BUTTONS = 40
 local OOR_DIM = 0.65                  -- darkness of the overlay on out-of-range players
 local HOT_SIZE, MAX_HOTS = 11, 3
@@ -28,6 +21,13 @@ local SHIELD_H = 6                    -- height of the shield (absorb) bar
 local BAR = "Interface\\Buttons\\WHITE8X8"
 
 local DB, charKey
+-- Big raids: past 5 groups the frames shrink by .f (5 / groups) so the whole
+-- grid stays the size it is at 5 groups. DB.w/DB.h stay the size you chose.
+local Fit = { f = 1 }
+function Fit.Size()
+    local w, h = DB.w or W, DB.h or H
+    return math.floor(w * Fit.f + 0.5), math.floor(h * Fit.f + 0.5)
+end
 local header, anchor, mover, petHeader
 local groupHeaders = {}              -- one header per raid group (header = group 1)
 local playerButton                   -- you, at the top of your group's column in a raid
