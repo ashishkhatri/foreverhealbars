@@ -9,6 +9,13 @@ local W, H, GAP = 72, 46, 3          -- button size and spacing
 -- below 9 pt (smaller gets hard to read) or above 18 pt.
 local FONT_BASE, FONT_MIN, FONT_MAX = 10, 9, 18
 local fontSize, nameLift = FONT_BASE, 6   -- current name size; how far the name sits above centre
+-- Big raids: past 5 groups the frames shrink by .f (5 / groups) so the whole
+-- grid stays the size it is at 5 groups. DB.w/DB.h stay the size you chose.
+local Fit = { f = 1 }
+function Fit.Size()
+    local w, h = DB.w or W, DB.h or H
+    return math.floor(w * Fit.f + 0.5), math.floor(h * Fit.f + 0.5)
+end
 local MAX_BUTTONS = 40
 local OOR_DIM = 0.65                  -- darkness of the overlay on out-of-range players
 local HOT_SIZE, MAX_HOTS = 11, 3
@@ -2090,7 +2097,7 @@ end
 -- combat ends).
 function LayoutColumns()
     if InCombatLockdown() or not anchor then return end
-    local w, hgt = DB.w or W, DB.h or H
+    local w, hgt = Fit.Size()
     -- which raid group you're in (nil outside a raid)
     local mine
     local others = {}                  -- the rest of your group, in raid order
@@ -2152,7 +2159,7 @@ function LayoutColumns()
         Set(h, "xOffset", rows and GAP or 0)
         Set(h, "yOffset", rows and 0 or -GAP)
     end
-    local x, y = 0, 0
+    local x, y, used = 0, 0, 0
     for g, h in ipairs(groupHeaders) do
         h:ClearAllPoints()
         local dx, dy = 0, 0
@@ -2163,6 +2170,7 @@ function LayoutColumns()
         end
         h:SetPoint("TOPLEFT", anchor, "TOPLEFT", x + dx, y + dy)
         if HeaderUsed(h) or g == mine then
+            used = used + 1
             if rows then y = y - (hgt + GAP) else x = x + w + GAP end
         end
     end
@@ -2183,6 +2191,14 @@ function LayoutColumns()
         else
             petHeader:SetPoint("TOPLEFT", anchor, "TOPLEFT", math.max(w, x - GAP) + PET_GAP, 0)
         end
+    end
+    -- more than 5 groups: shrink the frames so the grid stays its 5-group size
+    local want = (DB.shrinkBig ~= false and used > 5) and 5 / used or 1
+    if math.abs(want - Fit.f) > 0.001 then
+        Fit.f = want
+        C_Timer.After(0, function()
+            if not InCombatLockdown() and Fit.Apply then Fit.Apply(DB.w or W, DB.h or H) end
+        end)
     end
 end
 
@@ -2283,6 +2299,8 @@ local function ApplySize(w, h)
     w = math.max(MIN_W, math.min(MAX_W, math.floor(w + 0.5)))
     h = math.max(MIN_H, math.min(MAX_H, math.floor(h + 0.5)))
     DB.w, DB.h = w, h
+    local chosenW, chosenH = w, h
+    w, h = Fit.Size()                     -- (smaller in a big raid)
     fontSize = FontFor(w, h)
     iconSize = IconFor(w, h)
     nameLift = math.floor(fontSize * 0.6 + 0.5)
@@ -2316,8 +2334,9 @@ local function ApplySize(w, h)
         petHeader:SetAttribute("fhbLayout", layoutTick)
     end
     C_Timer.After(0, UpdateMover)
-    return w, h
+    return chosenW, chosenH
 end
+Fit.Apply = ApplySize
 
 -- How many columns and rows of frames are showing right now.
 local function GridShape()
@@ -2397,8 +2416,8 @@ local function CreateMover()
             local cx, cy = GetCursorPosition()
             local sc = header:GetScale()
             -- spread the cursor movement across the columns / rows
-            local w = g.startW + (cx / ui - g.startX) / sc / g.cols
-            local h = g.startH + (g.startY - cy / ui) / sc / g.rows
+            local w = g.startW + (cx / ui - g.startX) / sc / g.cols / Fit.f
+            local h = g.startH + (g.startY - cy / ui) / sc / g.rows / Fit.f
             if math.floor(w + 0.5) ~= DB.w or math.floor(h + 0.5) ~= DB.h then
                 w, h = ApplySize(w, h)
             end
@@ -2980,6 +2999,27 @@ local function CreateConfig()
     end)
     f.groupRows = rowsBox
 
+    local fitBox = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+    fitBox:SetSize(22, 22)
+    fitBox:SetPoint("LEFT", rowsLabel, "RIGHT", 24, 0)
+    local fitLabel = fitBox.Text or fitBox.text or fitBox:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    fitLabel:ClearAllPoints()
+    fitLabel:SetPoint("LEFT", fitBox, "RIGHT", 2, 0)
+    fitLabel:SetFontObject("GameFontHighlightSmall")
+    fitLabel:SetText("Shrink in big raids")
+    fitBox:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Shrink in big raids", 1, 1, 1)
+        GameTooltip:AddLine("With more than 5 groups, the frames get smaller so the whole raid takes the space 5 groups do.", nil, nil, nil, true)
+        GameTooltip:Show()
+    end)
+    fitBox:SetScript("OnLeave", GameTooltip_Hide)
+    fitBox:SetScript("OnClick", function(self)
+        DB.shrinkBig = self:GetChecked() and true or false
+        if not OutOfCombat(LayoutColumns) then Msg("the size will change after combat.") end
+    end)
+    f.shrinkBig = fitBox
+
 
     local note = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     note:SetPoint("BOTTOMLEFT", 16, 14)
@@ -3002,6 +3042,7 @@ local function CreateConfig()
         self.showPower:SetChecked(DB.showPower)
         self.showPets:SetChecked(DB.pets ~= false)
         self.groupRows:SetChecked(DB.groupRows and true or false)
+        self.shrinkBig:SetChecked(DB.shrinkBig ~= false)
         self.showReminders:SetChecked(DB.buffwatch and true or false)
     end)
     f:Hide()
